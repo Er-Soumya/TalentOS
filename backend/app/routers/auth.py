@@ -1,4 +1,4 @@
-"""Organization sign-up, login (password or OTP), profile."""
+"""Organization sign-up, login (password or OTP), own profile and password."""
 import hmac
 import logging
 import re
@@ -75,10 +75,21 @@ def check_otp(db, email, purpose, code):
 
 def user_out(db, u):
     org = db.get(Organization, u.org_id)
-    return {"id": u.id, "name": u.name, "email": u.email, "phone": u.phone, "org_id": u.org_id, "org_name": org.name if org else ""}
+    return {"id": u.id, "name": u.name, "email": u.email, "phone": u.phone, "org_id": u.org_id, "org_name": org.name if org else "",
+            "role": u.role, "must_change_password": u.must_change_password}
+
+
+def _check_active(db, user):
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="This account has been deactivated. Please contact your administrator.")
+    if user.role != "super_admin":
+        org = db.get(Organization, user.org_id)
+        if org is None or not org.is_active:
+            raise HTTPException(status_code=403, detail="This organization has been deactivated. Please contact TalentOS support.")
 
 
 def _token_response(db, user):
+    _check_active(db, user)
     return {"access_token": create_token(user.id, user.org_id), "token_type": "bearer", "user": user_out(db, user)}
 
 
@@ -93,6 +104,7 @@ def signup_otp(body: OtpRequest, db: Session = Depends(get_db)):
 
 @router.post("/signup", status_code=201)
 def signup(body: SignupIn, db: Session = Depends(get_db)):
+    """Self sign-up creates a new organization with its Admin."""
     email, name = _email(body.email), body.org_name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="Organization name is required")
@@ -105,7 +117,7 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
     org = Organization(name=name, email=email, phone=body.phone.strip())
     db.add(org)
     db.flush()
-    db.add(User(org_id=org.id, name=name, email=email, phone=body.phone.strip(), password_hash=hash_password(body.password)))
+    db.add(User(org_id=org.id, name=name, email=email, phone=body.phone.strip(), password_hash=hash_password(body.password), role="admin"))
     db.commit()
     return {"ok": True, "message": "Account created. Please sign in."}
 
@@ -142,13 +154,21 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
 
 @router.patch("/me")
 def update_me(body: ProfileUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    org = db.get(Organization, user.org_id)
-    if body.org_name is not None:
-        if not body.org_name.strip():
-            raise HTTPException(status_code=422, detail="Organization name is required")
-        org.name = user.name = body.org_name.strip()
+    """Every role can edit its own name and phone. Only an Admin can also change the organization name."""
+    if body.name is not None:
+        if not body.name.strip():
+            raise HTTPException(status_code=422, detail="Name is required")
+        user.name = body.name.strip()
     if body.phone is not None:
-        org.phone = user.phone = body.phone.strip()
+        user.phone = body.phone.strip()
+    if user.role == "admin":
+        org = db.get(Organization, user.org_id)
+        if body.org_name is not None:
+            if not body.org_name.strip():
+                raise HTTPException(status_code=422, detail="Organization name is required")
+            org.name = body.org_name.strip()
+        if body.phone is not None:
+            org.phone = body.phone.strip()
     db.commit()
     return user_out(db, user)
 
@@ -160,5 +180,6 @@ def change_password(body: PasswordChange, user: User = Depends(get_current_user)
     if len(body.new_password) < 8:
         raise HTTPException(status_code=422, detail="New password must be at least 8 characters")
     user.password_hash = hash_password(body.new_password)
+    user.must_change_password = False
     db.commit()
     return {"ok": True}

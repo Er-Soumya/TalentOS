@@ -19,12 +19,11 @@ log = logging.getLogger("talentos.resumes")
 
 @router.post("/upload", status_code=201)
 def upload_resumes(files: list[UploadFile] = File(...), stage: bool = False, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Upload one or many resumes. Each one is read, parsed and saved.
-    With ?stage=true (used by the Matcher) the resume is kept out of the Resume Database until the match is complete."""
+    """Upload one or many resumes. Each one is read, parsed (Gemini, or the built-in fallback) and saved."""
     saved, errors = [], []
     for f in files:
         try:
-            r, created = ingest_upload(db, user.org_id, f.filename, f.file.read(), in_database=not stage)
+            r, created = ingest_upload(db, user.org_id, f.filename, f.file.read(), in_database=not stage, created_by_id=user.id)
             item = resume_out(r)
             item["created"] = created
             saved.append(item)

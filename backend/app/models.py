@@ -14,6 +14,8 @@ class Organization(Base):
     name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     phone: Mapped[str] = mapped_column(String(40), default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    is_platform: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # the TalentOS team's own organization (Super Admin)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -25,6 +27,9 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     phone: Mapped[str] = mapped_column(String(40), default="")
     password_hash: Mapped[str] = mapped_column(String(300))
+    role: Mapped[str] = mapped_column(String(20), default="admin", server_default="admin")  # super_admin | admin | hr | panelist
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -57,6 +62,7 @@ class Opportunity(Base):
     must_skills: Mapped[list] = mapped_column(JSONB, default=list)
     nice_skills: Mapped[list] = mapped_column(JSONB, default=list)
     jd_text: Mapped[str] = mapped_column(Text, default="")
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -81,8 +87,8 @@ class Resume(Base):
     certifications: Mapped[list] = mapped_column(JSONB, default=list)
     total_years: Mapped[float | None] = mapped_column(Float, nullable=True)
     parsed_with: Mapped[str] = mapped_column(String(20), default="heuristic")
-    # False while a resume was only uploaded in the Matcher / ATS page; it becomes True when matching / the ATS check is complete
     in_database: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     ats_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ats_report: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     last_match: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
@@ -100,6 +106,8 @@ class Application(Base):
     stage: Mapped[str] = mapped_column(String(20), default="screening")
     match_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     match_report: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    offered_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     offered_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     joined_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -132,5 +140,31 @@ class Evaluation(Base):
     ratings: Mapped[dict] = mapped_column(JSONB, default=dict)
     score: Mapped[float] = mapped_column(Float)
     comments: Mapped[str] = mapped_column(Text, default="")
+    evaluator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class InterviewAssignment(Base):
+    """An interview round that an HR assigned to a panelist."""
+    __tablename__ = "interview_assignments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    application_id: Mapped[int] = mapped_column(ForeignKey("applications.id", ondelete="CASCADE"), index=True)
+    round: Mapped[str] = mapped_column(String(20))
+    panelist_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+    assigned_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="assigned")  # assigned -> submitted -> completed
+    scheduled_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    scheduled_time: Mapped[str] = mapped_column(String(5), default="")
+    meeting_link: Mapped[str] = mapped_column(String(500), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    questions: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    ratings: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    comments: Mapped[str] = mapped_column(Text, default="")
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    recommendation: Mapped[str] = mapped_column(String(20), default="")  # recommended | not_recommended
+    hr_decision: Mapped[str] = mapped_column(String(20), default="")  # advance | select | reject
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

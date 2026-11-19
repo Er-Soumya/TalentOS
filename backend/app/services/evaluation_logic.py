@@ -51,10 +51,8 @@ def offer_action(stage, action, rounds_done):
     action: 'send' (send the offer), 'join' (confirm joining) or 'decline'. Raises ValueError with a message for the HR."""
     if action == "send":
         if stage != "selected":
-            raise ValueError("Only selected candidates (who passed every round) can receive an offer")
-        if not set(ROUNDS) <= set(rounds_done):
-            raise ValueError("This candidate has not completed all three rounds (HR, Technical and Managerial)")
-        return "offered"
+            raise ValueError("Only selected candidates can receive an offer")
+        return "offered"  # 'selected' is the HR's own decision (after the rounds), so no extra round check is needed here
     if action == "join":
         if stage != "offered":
             raise ValueError("Only candidates who have an offer can be marked as joined")
@@ -64,3 +62,32 @@ def offer_action(stage, action, rounds_done):
             raise ValueError("There is nothing to decline for this candidate")
         return "rejected"
     raise ValueError("Unknown action")
+
+
+def panel_suggestion(score):
+    """What the ratings suggest to a panelist: recommended when the average rating is 'Good' (63) or better."""
+    return score >= 63
+
+
+def validate_assignment(round_, evaluated_rounds, open_rounds):
+    """Can this round be assigned to a panelist? Raises ValueError with a message for the HR."""
+    if round_ not in ROUNDS:
+        raise ValueError("Unknown round")
+    if round_ in open_rounds:
+        raise ValueError("This round is already assigned and waiting for the panelist to finish")
+    if round_ in evaluated_rounds:
+        raise ValueError("This round already has a result for this candidate")
+
+
+def hr_decision(stage, action):
+    """The HR's decision after reading a panelist's result. Returns the candidate's new stage.
+    advance = go ahead (next stage), select = select the candidate and move to the offer section, reject = reject."""
+    if stage in ("rejected", "offered", "joined"):
+        raise ValueError("This candidate is no longer in the interview process")
+    if action == "advance":
+        return next_stage(stage)
+    if action == "select":
+        return "selected"
+    if action == "reject":
+        return "rejected"
+    raise ValueError("Unknown decision")

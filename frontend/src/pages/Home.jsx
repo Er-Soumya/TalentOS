@@ -74,7 +74,7 @@ export default function Home() {
         <div className="relative flex items-center justify-between gap-6">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-700">Recruiter overview</p>
-            <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{greet}, <span className="text-brand-600">{user.orgName}</span> 👋</h2>
+            <h2 className="mt-1 text-[28px] font-extrabold leading-tight tracking-tight">{greet}, <span className="text-brand-600">{user.name || user.orgName}</span> 👋</h2>
             <p className="mt-1 text-sm text-ink/70">Here is a snapshot of your hiring workspace · {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           </div>
           <div className="flex shrink-0 gap-3">

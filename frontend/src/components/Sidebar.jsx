@@ -1,9 +1,9 @@
 import { NavLink } from 'react-router-dom'
-import { BadgeCheck, Briefcase, ClipboardCheck, Database, FileSearch, Gauge, Home, LayoutDashboard, ListChecks, LogOut } from 'lucide-react'
+import { BadgeCheck, Briefcase, Building2, ClipboardCheck, Database, FileSearch, Gauge, Home, LayoutDashboard, ListChecks, LogOut, UserCheck, Users } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { BrandText, PoweredBy, TalentLogo } from './Logo'
 
-const groups = [
+const STAFF_GROUPS = [
   { label: 'Workspace', items: [{ to: '/', label: 'Overview', icon: Home, end: true }, { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard }] },
   { label: 'Hiring', items: [
     { to: '/opportunities', label: 'Opportunity Creation', icon: Briefcase },
@@ -12,11 +12,19 @@ const groups = [
     { to: '/resume-database', label: 'Resume Database', icon: Database },
     { to: '/screening-questions', label: 'Screening Question', icon: ListChecks },
   ] },
-    { label: 'Evaluation', items: [{ to: '/candidate-evaluation', label: 'Candidate Evaluation', icon: ClipboardCheck }, { to: '/offers', label: 'Offers & Joining', icon: BadgeCheck }] },
+  { label: 'Evaluation', items: [
+    { to: '/candidate-evaluation', label: 'Candidate Evaluation', icon: ClipboardCheck },
+    { to: '/assignments', label: 'Assign Interview', icon: UserCheck },
+    { to: '/offers', label: 'Offers & Joining', icon: BadgeCheck },
+  ] },
 ]
+const ADMIN_GROUP = { label: 'Administration', items: [{ to: '/team', label: 'Team', icon: Users }] }
+const PANEL_GROUPS = [{ label: 'My work', items: [{ to: '/my-interviews', label: 'My Interviews', icon: ClipboardCheck }] }]
+const SUPER_GROUPS = [{ label: 'Platform', items: [{ to: '/super-admin', label: 'Organizations', icon: Building2 }] }]
 
 export default function Sidebar() {
-  const { logout } = useApp()
+  const { user, logout } = useApp()
+  const groups = user.role === 'super_admin' ? SUPER_GROUPS : user.role === 'panelist' ? PANEL_GROUPS : user.role === 'admin' ? [...STAFF_GROUPS, ADMIN_GROUP] : STAFF_GROUPS
   return (
     <aside className="flex h-full w-[14rem] shrink-0 flex-col border-r border-line bg-white">
       <div className="flex items-center gap-3 border-b border-line px-4 py-2.5">

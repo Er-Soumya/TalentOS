@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
 
+    # The platform owner account (Super Admin). It is created automatically when the server starts. Leave empty to skip.
+    superadmin_email: str = ""
+    superadmin_password: str = ""
+    superadmin_name: str = "TalentOS Super Admin"
+
     upload_dir: str = "uploads"
     max_upload_mb: int = 10
     max_match_batch: int = 25

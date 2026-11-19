@@ -6,7 +6,8 @@ const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
 
 // ---- backend -> frontend shapes (the pages keep using the same field names as before) ----
-const toUser = (u) => ({ id: u.id, orgName: u.org_name, email: u.email, phone: u.phone || '' })
+const STAFF = ['admin', 'hr'] // the roles that use the recruitment pages (and load their data)
+const toUser = (u) => ({ id: u.id, name: u.name, orgName: u.org_name, email: u.email, phone: u.phone || '', role: u.role, mustChangePassword: !!u.must_change_password })
 const toOpp = (o) => ({
   id: o.code, dbId: o.id, recruiter: o.recruiter, role: o.role, experience: o.experience, skills: o.must_skills || [],
   niceSkills: o.nice_skills || [], positions: o.positions, ctc: o.ctc, location: o.location, mode: o.mode, status: o.status,
@@ -68,7 +69,7 @@ export function AppProvider({ children }) {
     setUnauthorizedHandler(() => { setToken(null); setUser(null); clearData() })
     if (!getToken()) { setBooting(false); return }
     api.get('/api/auth/me')
-      .then(async (u) => { setUser(toUser(u)); await loadAll() })
+      .then(async (u) => { setUser(toUser(u)); if (STAFF.includes(u.role)) await loadAll(); else setDataReady(true) })
       .catch(() => { setToken(null); setUser(null) })
       .finally(() => setBooting(false))
   }, [loadAll])
@@ -76,7 +77,7 @@ export function AppProvider({ children }) {
   // ---------------------------------------------------------------- auth
   const afterLogin = async (res) => {
     setToken(res.access_token); setUser(toUser(res.user))
-    try { await loadAll() } catch (e) { toast(e.message) }
+    try { if (STAFF.includes(res.user.role)) await loadAll(); else setDataReady(true) } catch (e) { toast(e.message) }
   }
   const attempt = async (fn) => { try { return { ok: true, ...(await fn()) } } catch (e) { return { ok: false, error: e.message } } }
   const sendSignupOtp = (email) => attempt(async () => ({ otpMode: (await api.post('/api/auth/signup/otp', { email })).otp_mode }))
@@ -85,8 +86,8 @@ export function AppProvider({ children }) {
   const sendLoginOtp = (email) => attempt(async () => ({ otpMode: (await api.post('/api/auth/login/otp', { email })).otp_mode }))
   const loginOtp = (email, otp) => attempt(async () => { await afterLogin(await api.post('/api/auth/login/otp/verify', { email, otp })); return {} })
   const logout = () => { setToken(null); setUser(null); clearData() }
-  const updateProfile = (patch) => attempt(async () => { setUser(toUser(await api.patch('/api/auth/me', { org_name: patch.orgName, phone: patch.phone }))); return {} })
-  const changePassword = (cur, next) => attempt(async () => { await api.post('/api/auth/change-password', { current_password: cur, new_password: next }); return {} })
+  const updateProfile = (patch) => attempt(async () => { setUser(toUser(await api.patch('/api/auth/me', { name: patch.name, org_name: patch.orgName, phone: patch.phone }))); return {} })
+  const changePassword = (cur, next) => attempt(async () => { await api.post('/api/auth/change-password', { current_password: cur, new_password: next }); setUser((u) => ({ ...u, mustChangePassword: false })); return {} })
 
   // ------------------------------------------------------- opportunities
   const newOppCode = async () => (await api.get('/api/opportunities/new-code')).code
@@ -149,6 +150,8 @@ export function AppProvider({ children }) {
     setInterviews((p) => [...p, toInterview(res)])
   }
 
+  const refreshInterviews = async () => setInterviews((await api.get('/api/interviews')).map(toInterview))
+
   const stageCounts = (oppId) => {
     const c = Object.fromEntries(STAGES.map((s) => [s, 0]))
     candidates.forEach((x) => { if ((!oppId || x.oppId === oppId) && c[x.stage] !== undefined) c[x.stage]++ })
@@ -161,7 +164,7 @@ export function AppProvider({ children }) {
       sendSignupOtp, register, loginPassword, sendLoginOtp, loginOtp, logout, updateProfile, changePassword,
       opportunities, newOppCode, addOpportunity, updateOpportunity, deleteOpportunity, generateJd, extractJd,
       resumes, uploadResumes, upsertResume, deleteResume, queue, addToQueue, removeFromQueue, atsTarget, setAtsTarget,
-      matches, loadRanking, runMatch, matcherDraft, setMatcherDraft, interviews, addInterview,
+      matches, loadRanking, runMatch, matcherDraft, setMatcherDraft, interviews, addInterview, refreshInterviews,
       candidates, stageCounts, refreshCandidates,
     }}>
       {children}

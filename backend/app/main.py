@@ -2,15 +2,18 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from . import models  # noqa: F401  (registers the tables)
 from .config import settings
 from .database import Base, SessionLocal, engine
-from .routers import applications, ats, auth, dashboard, evaluations, interviews, matching, offers, opportunities, resumes, screening
+from .deps import require_panelist, require_staff, require_super
+from .routers import (applications, assignments, ats, auth, dashboard, evaluations, interviews, matching, offers, opportunities, panel,
+                      resumes, screening, superadmin, team)
 from .services import llm
+from .services.bootstrap import ensure_super_admin
 from .services.resume_store import cleanup_staged
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(message)s")
@@ -24,10 +27,11 @@ async def lifespan(app):
     except Exception as e:  # noqa: BLE001
         raise RuntimeError("Could not connect to PostgreSQL. Check that it is running and that DATABASE_URL in .env is correct "
                            f"(user, password, port, database name). Original error: {e}") from e
-    with SessionLocal() as db:  # remove uploads that were never saved (matching / ATS never finished)
-        removed = cleanup_staged(db)
+    with SessionLocal() as db:
+        removed = cleanup_staged(db)  # remove uploads that were never saved (matching / ATS never finished)
         if removed:
             log.info("Removed %s unsaved upload(s)", removed)
+        ensure_super_admin(db)
     log.info("AI: %s", f"{llm.provider()} / {llm.model_name()}" if llm.is_enabled() else "NOT configured - using built-in fallbacks")
     if llm.is_enabled() and llm.check_ready() is False:
         log.warning("The AI is not reachable (is Ollama running, and did you run: ollama pull %s ?). The app will use its built-in fallbacks until it is.", llm.model_name())
@@ -38,7 +42,13 @@ async def lifespan(app):
 app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
-for module in (auth, opportunities, resumes, matching, applications, ats, screening, interviews, evaluations, offers, dashboard):
+# Who may use what:  Admin + HR = the recruitment pages | Panelist = only their own interviews | Super Admin = platform management
+STAFF = [Depends(require_staff)]
+for module in (opportunities, resumes, matching, applications, ats, screening, interviews, evaluations, offers, assignments, dashboard):
+    app.include_router(module.router, dependencies=STAFF)
+app.include_router(panel.router, dependencies=[Depends(require_panelist)])
+app.include_router(superadmin.router, dependencies=[Depends(require_super)])
+for module in (auth, team):  # these check the role per endpoint
     app.include_router(module.router)
 
 
@@ -50,5 +60,5 @@ def health():
         db_ok = True
     except Exception:  # noqa: BLE001
         db_ok = False
-        return {"status": "ok" if db_ok else "database_unreachable", "database": db_ok, "ai": llm.is_enabled(), "ai_ready": llm.check_ready(),
+    return {"status": "ok" if db_ok else "database_unreachable", "database": db_ok, "ai": llm.is_enabled(), "ai_ready": llm.check_ready(),
             "provider": llm.provider(), "model": llm.model_name() if llm.is_enabled() else None, "otp_mode": settings.otp_mode}

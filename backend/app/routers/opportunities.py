@@ -72,7 +72,7 @@ def create_opportunity(body: OpportunityIn, db: Session = Depends(get_db), user:
     code = (body.code or "").strip().upper()
     if not code or db.scalar(select(Opportunity.id).where(Opportunity.org_id == user.org_id, Opportunity.code == code)):
         code = _new_code(db, user.org_id)
-    o = Opportunity(org_id=user.org_id, code=code)
+    o = Opportunity(org_id=user.org_id, code=code, created_by_id=user.id)
     _apply(o, body)
     db.add(o)
     db.commit()

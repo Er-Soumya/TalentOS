@@ -113,6 +113,7 @@ export default function EvaluationForm() {
           <div className="mt-5 border-t border-line pt-4">
             <div className="text-sm font-bold">Do you want to go ahead with this candidate?</div>
             <div className="mt-3 flex gap-3"><Button variant="accent" className="flex-1" onClick={() => decide(true)}>Yes, go ahead</Button><Button variant="danger" className="flex-1" onClick={() => decide(false)}>No</Button></div>
+            <Button variant="outline" className="mt-3 w-full" onClick={() => nav('/assignments', { state: { appId: cand.appId } })}>Assign next round to a panelist</Button>
           </div>
         </Modal>
       )}

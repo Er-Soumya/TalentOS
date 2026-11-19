@@ -15,12 +15,17 @@ const titles = [
   ['/resume-database', 'Resume Database', 'Reusable candidate repository'],
   ['/candidate-evaluation', 'Candidate Evaluation', 'Evaluate shortlisted candidates round by round'],
   ['/offers', 'Offers & Joining', 'Send offers and track who joins'],
+  ['/assignments', 'Interview Assignments', 'Assign rounds to panelists and review their results'],
+  ['/team', 'Team', 'Manage HR and panelist logins and follow their progress'],
+  ['/my-interviews', 'My Interviews', 'Interviews assigned to you'],
+  ['/super-admin', 'Organizations', 'Manage organizations, admins and members'],
   ['/', 'Overview', 'Your recruitment workspace'],
 ]
 
 export default function Layout() {
   const { pathname } = useLocation()
-  const { toastMsg } = useApp()
+  const { toastMsg, user } = useApp()
+  const isStaff = user.role === 'admin' || user.role === 'hr'
   const nav = useNavigate()
   const ref = useRef(null)
   const [, title, sub] = titles.find(([p]) => (p === '/' ? pathname === '/' : pathname.startsWith(p))) || titles[titles.length - 1]
@@ -40,16 +45,17 @@ export default function Layout() {
             <h1 className="text-[17px] font-bold leading-tight">{title}</h1>
             <p className="truncate text-xs text-muted">{sub}</p>
           </div>
-          <div className="relative mx-auto hidden w-full max-w-md md:block">
+          {isStaff && <div className="relative mx-auto hidden w-full max-w-md md:block">
             <Search size={16} className="absolute left-3.5 top-3 text-muted" />
             <input ref={ref} placeholder="Search opportunities, candidates..." onKeyDown={(e) => { if (e.key === 'Enter' && e.target.value.trim()) nav(`/opportunities?q=${encodeURIComponent(e.target.value.trim())}`) }} className="h-10 w-full rounded-xl border border-line bg-surface/70 pl-10 pr-14 text-sm outline-none transition placeholder:text-gray-400 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100" />
             <kbd className="absolute right-3 top-2.5 rounded-md border border-line bg-white px-1.5 py-0.5 text-[10px] font-semibold text-muted">Ctrl K</kbd>
-          </div>
+          </div>}
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <button className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-line text-muted hover:bg-surface"><Bell size={18} /><span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-amber-400" /></button>
             <ProfileMenu />
           </div>
         </header>
+        {user.mustChangePassword && <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-6 py-2 text-xs font-medium text-amber-800">You are using a temporary password. Please change it: profile menu (top right) → Change Password.</div>}
         <main className="min-h-0 flex-1 overflow-auto p-6"><Outlet /></main>
       </div>
       {toastMsg && (

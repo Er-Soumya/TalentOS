@@ -39,7 +39,7 @@ def list_offers(opportunity_id: Optional[int] = None, db: Session = Depends(get_
             "ctc": o.ctc, "resume": resume_out(r), "match": a.match_score, "ats": r.ats_score,
             "rounds": {k: round(v, 1) for k, v in rs.items()}, "rounds_done": [k for k in ROUNDS if k in rs],
             "overall": s["overall"], "recommended": s["recommended"],
-            "can_send_offer": a.stage == "selected" and all(k in rs for k in ROUNDS),
+            "can_send_offer": a.stage == "selected",
             "offered_on": iso(a.offered_on), "joined_on": iso(a.joined_on),
         })
     return out
@@ -55,6 +55,7 @@ def _act(db, user, app_id, action):
     a.stage = new_stage
     if new_stage == "offered":
         a.offered_on = date.today()
+        a.offered_by_id = user.id
     elif new_stage == "joined":
         a.joined_on = date.today()
     db.commit()
@@ -63,7 +64,7 @@ def _act(db, user, app_id, action):
 
 @router.post("/{app_id}/send")
 def send_offer(app_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """The HR sends the offer. Only candidates who completed HR, Technical and Managerial rounds can receive it."""
+    """The HR sends the offer to a selected candidate."""
     return _act(db, user, app_id, "send")
 
 

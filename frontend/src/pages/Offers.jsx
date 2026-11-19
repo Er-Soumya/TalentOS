@@ -6,7 +6,7 @@ import { Badge, Button, Card, Modal, PageHeader, cx, inputCls } from '../compone
 import { SECTIONS, fmtDate, initials } from '../data/utils'
 
 const COLS = [
-  { key: 'selected', title: 'Ready for offer', sub: 'Completed all 3 rounds', icon: CheckCircle2, tone: ['#E5F7EC', '#10B981'] },
+  { key: 'selected', title: 'Ready for offer', sub: 'Selected by HR after the interviews', icon: CheckCircle2, tone: ['#E5F7EC', '#10B981'] },
   { key: 'offered', title: 'Offered', sub: 'Offer sent, waiting to join', icon: FileCheck, tone: ['#FFF6D6', '#D9A400'] },
   { key: 'joined', title: 'Joined', sub: 'Confirmed by HR', icon: ShieldCheck, tone: ['#E3F6EF', '#14B8A6'] },
 ]
@@ -44,7 +44,7 @@ export default function Offers() {
 
   const buttons = (it) => {
     if (it.stage === 'selected') return (<>
-      <Button size="sm" variant="accent" className="flex-1" disabled={!it.can_send_offer} title={it.can_send_offer ? '' : 'All three rounds must be evaluated first'} onClick={() => setConfirm({ item: it, action: 'send' })}>Send offer</Button>
+      <Button size="sm" variant="accent" className="flex-1" disabled={!it.can_send_offer} onClick={() => setConfirm({ item: it, action: 'send' })}>Send offer</Button>
       <Button size="sm" variant="danger" onClick={() => setConfirm({ item: it, action: 'decline' })}>Not offering</Button></>)
     if (it.stage === 'offered') return (<>
       <Button size="sm" variant="accent" className="flex-1" onClick={() => setConfirm({ item: it, action: 'join' })}>Confirm joining</Button>
@@ -54,7 +54,7 @@ export default function Offers() {
 
   return (
     <div className="flex h-full min-h-[460px] flex-col gap-4">
-      <PageHeader eyebrow="Offer management" title="Offers & Joining" subtitle="Send offers to candidates who completed every round, then confirm who joins.">
+      <PageHeader eyebrow="Offer management" title="Offers & Joining" subtitle="Send offers to the candidates you selected, then confirm who joins.">
         <select className={cx(inputCls, 'w-72 font-semibold')} value={oppId} onChange={(e) => setOppId(e.target.value)}>
           <option value="">All opportunities</option>
           {opportunities.map((o) => <option key={o.id} value={o.id}>{o.id} — {o.role}</option>)}

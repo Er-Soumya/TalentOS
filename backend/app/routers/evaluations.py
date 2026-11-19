@@ -89,6 +89,7 @@ def submit_evaluation(body: EvaluationIn, db: Session = Depends(get_db), user: U
         ev = Evaluation(org_id=user.org_id, application_id=app.id, round=body.round)
         db.add(ev)
     ev.ratings, ev.score, ev.comments = body.ratings, score, body.comments.strip()
+    ev.evaluator_id = user.id
     db.commit()
     return build_summary(db, app)
 

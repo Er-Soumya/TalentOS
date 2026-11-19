@@ -1,4 +1,6 @@
 import hashlib
+import secrets
+import string
 import hmac
 import os
 from datetime import datetime, timedelta, timezone
@@ -32,3 +34,12 @@ def create_token(user_id, org_id):
 
 def decode_token(token):
     return jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+
+
+def generate_password(length=10):
+    """A random temporary password with upper case, lower case and digits (no look-alike characters)."""
+    alphabet = "".join(c for c in string.ascii_letters + string.digits if c not in "0OIl1o")
+    while True:
+        pw = "".join(secrets.choice(alphabet) for _ in range(length))
+        if any(c.islower() for c in pw) and any(c.isupper() for c in pw) and any(c.isdigit() for c in pw):
+            return pw

@@ -31,3 +31,7 @@ export const RATINGS = {
   Poor: { v: 25, cls: 'border-rose-500 bg-rose-50 text-rose-700' },
 }
 export const ratingLabel = (s) => (s >= 88 ? 'Excellent' : s >= 63 ? 'Good' : s >= 38 ? 'Average' : 'Poor')
+
+// ---- roles ----
+export const ROLE_LABEL = { super_admin: 'Super Admin', admin: 'Admin', hr: 'HR', panelist: 'Panelist' }
+export const homeFor = (role) => ({ super_admin: '/super-admin', panelist: '/my-interviews' }[role] || '/')

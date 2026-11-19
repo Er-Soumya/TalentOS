@@ -40,7 +40,7 @@ def run_matching(body: MatchRunIn, db: Session = Depends(get_db), user: User = D
         if opp:
             app = db.scalar(select(Application).where(Application.opportunity_id == opp.id, Application.resume_id == r.id))
             if app is None:
-                app = Application(org_id=user.org_id, opportunity_id=opp.id, resume_id=r.id, stage="screening")
+                app = Application(org_id=user.org_id, opportunity_id=opp.id, resume_id=r.id, stage="screening", created_by_id=user.id)
                 db.add(app)
             app.match_score, app.match_report = report["score"], report
             db.flush()

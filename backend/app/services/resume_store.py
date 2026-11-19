@@ -22,7 +22,7 @@ def _name_from_file(filename):
     return re.sub(r"\s+", " ", stem).strip().title() or "New Candidate"
 
 
-def ingest_upload(db, org_id, filename, data, in_database=True):
+def ingest_upload(db, org_id, filename, data, in_database=True, created_by_id=None):
     """Returns (resume_row, created). Re-uploading the identical file returns the existing row (no new AI call).
     in_database=False keeps the resume out of the Resume Database until matching / the ATS check is complete."""
     ext = os.path.splitext(filename or "")[1].lower()
@@ -51,7 +51,7 @@ def ingest_upload(db, org_id, filename, data, in_database=True):
                name=parsed["name"] or _name_from_file(filename), email=parsed["email"], phone=parsed["phone"],
                location=parsed["location"], title=parsed["current_title"], summary=parsed["summary"], skills=parsed["skills"],
                education=parsed["education"], experience=parsed["experience"], certifications=parsed["certifications"],
-               total_years=parsed["total_years"], parsed_with=parsed["parsed_with"], in_database=in_database)
+               total_years=parsed["total_years"], parsed_with=parsed["parsed_with"], in_database=in_database, created_by_id=created_by_id)
     db.add(r)
     db.commit()
     db.refresh(r)

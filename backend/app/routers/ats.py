@@ -24,7 +24,7 @@ def check_resume(resume_id: Optional[int] = Form(None), target_role: str = Form(
         r = get_owned(db, Resume, resume_id, user.org_id, "Resume")
     else:
         try:
-            r, _ = ingest_upload(db, user.org_id, file.filename, file.file.read(), in_database=False)
+            r, _ = ingest_upload(db, user.org_id, file.filename, file.file.read(), in_database=False, created_by_id=user.id)
         except (ValueError, RuntimeError) as e:
             raise HTTPException(status_code=422, detail=str(e))
     report = run_ats(r.text, resume_as_parsed(r), (target_role or "").strip())
