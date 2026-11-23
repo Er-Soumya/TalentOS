@@ -6,7 +6,8 @@ import { Badge, Button, Card, Modal, PageHeader, inputCls } from '../components/
 import { fmtDate, statusTone } from '../data/utils'
 
 export default function Opportunities() {
-  const { opportunities, deleteOpportunity, toast } = useApp()
+  const { opportunities, deleteOpportunity, toast, user } = useApp()
+  const isAdmin = user.role === 'admin' // only the Admin sees which HR owns each opportunity
   const nav = useNavigate()
   const [params] = useSearchParams()
   const [q, setQ] = useState(params.get('q') || '')
@@ -22,16 +23,16 @@ export default function Opportunities() {
       </PageHeader>
       <Card className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <table className="w-full table-fixed text-center text-sm">
-          <colgroup><col className="w-[16%]" /><col className="w-[17%]" /><col className="w-[14%]" /><col className="w-[10%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[9%]" /><col className="w-[8%]" /></colgroup>
+          <colgroup>{isAdmin ? <><col className="w-[16%]" /><col className="w-[17%]" /><col className="w-[14%]" /><col className="w-[10%]" /><col className="w-[13%]" /><col className="w-[13%]" /><col className="w-[9%]" /><col className="w-[8%]" /></> : <><col className="w-[18%]" /><col className="w-[20%]" /><col className="w-[11%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[11%]" /><col className="w-[10%]" /></>}</colgroup>
           <thead className="sticky top-0 z-10 bg-surface text-[11px] font-bold uppercase tracking-wide text-muted">
-            <tr>{['Opportunity ID', 'Role', 'Recruiter', 'Positions', 'CTC', 'Location / Mode', 'Status', 'Actions'].map((h) => <th key={h} className="px-3 py-3">{h}</th>)}</tr>
+            <tr>{['Opportunity ID', 'Role', ...(isAdmin ? ['Recruiter'] : []), 'Positions', 'CTC', 'Location / Mode', 'Status', 'Actions'].map((h) => <th key={h} className="px-3 py-3">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-line">
             {rows.map((o) => (
               <tr key={o.id} className="hover:bg-surface/60">
                 <td className="px-3 py-3 font-bold text-brand-700">{o.id}<div className="text-[11px] font-medium text-muted">{fmtDate(o.createdOn)}</div></td>
                 <td className="px-3 py-3 font-semibold">{o.role}<div className="text-[11px] font-medium text-muted">{o.experience}</div></td>
-                <td className="px-3 py-3 text-muted">{o.recruiter}</td>
+                {isAdmin && <td className="px-3 py-3 text-muted">{o.recruiter}</td>}
                 <td className="px-3 py-3 font-semibold">{o.positions}</td>
                 <td className="px-3 py-3">{o.ctc}</td>
                 <td className="px-3 py-3">{o.location}<div className="text-[11px] font-medium text-muted">{o.mode}</div></td>

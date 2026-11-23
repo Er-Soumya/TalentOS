@@ -18,7 +18,8 @@ const ASK = {
 const DONE = { send: (n) => `Offer sent to ${n}`, join: (n) => `${n} is now marked as joined`, decline: (n) => `${n} was removed from the offer list` }
 
 export default function Offers() {
-  const { opportunities, refreshCandidates, toast } = useApp()
+  const { opportunities, refreshCandidates, toast, user } = useApp()
+  const readOnly = user.role === 'admin' // the Admin only watches the progress
   const [oppId, setOppId] = useState('') // '' = all opportunities
   const [data, setData] = useState(null)
   const [confirm, setConfirm] = useState(null) // { item, action }
@@ -43,6 +44,7 @@ export default function Offers() {
   }
 
   const buttons = (it) => {
+    if (readOnly) return null
     if (it.stage === 'selected') return (<>
       <Button size="sm" variant="accent" className="flex-1" disabled={!it.can_send_offer} onClick={() => setConfirm({ item: it, action: 'send' })}>Send offer</Button>
       <Button size="sm" variant="danger" onClick={() => setConfirm({ item: it, action: 'decline' })}>Not offering</Button></>)
@@ -78,7 +80,7 @@ export default function Offers() {
                   <div key={it.application_id} className="rounded-xl border border-line p-3">
                     <div className="flex items-center gap-2.5">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{initials(it.resume.name)}</span>
-                      <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{it.resume.name}</div><div className="truncate text-xs text-muted">{it.role} · {it.opportunity_code}</div></div>
+                      <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{it.resume.name}</div><div className="truncate text-xs text-muted">{it.role} · {it.opportunity_code}{readOnly && it.recruiter ? ` · ${it.recruiter}` : ''}</div></div>
                       <div className="text-right"><div className="text-sm font-extrabold">{it.overall}</div><div className="text-[10px] text-muted">overall</div></div>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1">
@@ -91,7 +93,7 @@ export default function Offers() {
                       Match {it.match != null ? `${Math.round(it.match)}%` : '—'} · ATS {it.ats ?? '—'}
                       {it.offered_on && ` · Offered ${fmtDate(it.offered_on)}`}{it.joined_on && ` · Joined ${fmtDate(it.joined_on)}`}
                     </div>
-                    {it.stage !== 'joined' && <div className="mt-3 flex gap-2">{buttons(it)}</div>}
+                    {it.stage !== 'joined' && !readOnly && <div className="mt-3 flex gap-2">{buttons(it)}</div>}
                   </div>
                 ))}
               </div>

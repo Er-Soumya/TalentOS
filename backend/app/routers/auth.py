@@ -4,6 +4,7 @@ import logging
 import re
 import secrets
 import smtplib
+import time
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
@@ -17,10 +18,33 @@ from ..deps import get_current_user
 from ..models import Organization, OtpCode, User
 from ..schemas import LoginIn, OtpLoginIn, OtpRequest, PasswordChange, ProfileUpdate, SignupIn
 from ..security import create_token, hash_password, verify_password
+from ..services.audit import audit
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 log = logging.getLogger("talentos.auth")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_FAILS = {}  # email -> times of recent wrong passwords (kept in memory; resets when the server restarts)
+
+
+def _check_lock(email):
+    """After too many wrong passwords the login is locked for a while."""
+    now, window = time.time(), settings.login_lock_minutes * 60
+    fails = [t for t in _FAILS.get(email, []) if now - t < window]
+    _FAILS[email] = fails
+    if len(fails) >= settings.login_max_failures:
+        minutes = int((window - (now - fails[0])) / 60) + 1
+        raise HTTPException(status_code=429, detail=f"Too many failed attempts. Please try again in {minutes} minute(s).")
+
+
+def _record_failure(db, email):
+    _FAILS.setdefault(email, []).append(time.time())
+    audit(db, None, "login_failed", email)
+    db.commit()
+
+
+def _signup_closed():
+    if not settings.allow_signup:
+        raise HTTPException(status_code=403, detail="Sign-up is closed. Your organization is created by the TalentOS team. Please contact us to get started.")
 
 
 def _email(value):
@@ -90,11 +114,15 @@ def _check_active(db, user):
 
 def _token_response(db, user):
     _check_active(db, user)
+    _FAILS.pop(user.email, None)
+    audit(db, user, "login", user.email)
+    db.commit()
     return {"access_token": create_token(user.id, user.org_id), "token_type": "bearer", "user": user_out(db, user)}
 
 
 @router.post("/signup/otp")
 def signup_otp(body: OtpRequest, db: Session = Depends(get_db)):
+    _signup_closed()
     email = _email(body.email)
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists")
@@ -104,7 +132,8 @@ def signup_otp(body: OtpRequest, db: Session = Depends(get_db)):
 
 @router.post("/signup", status_code=201)
 def signup(body: SignupIn, db: Session = Depends(get_db)):
-    """Self sign-up creates a new organization with its Admin."""
+    """Self sign-up (switched off by default: the Super Admin creates organizations)."""
+    _signup_closed()
     email, name = _email(body.email), body.org_name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="Organization name is required")
@@ -124,8 +153,11 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
 
 @router.post("/login")
 def login(body: LoginIn, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == _email(body.email)))
+    email = _email(body.email)
+    _check_lock(email)
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(body.password, user.password_hash):
+        _record_failure(db, email)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     return _token_response(db, user)
 
@@ -141,8 +173,10 @@ def login_otp(body: OtpRequest, db: Session = Depends(get_db)):
 @router.post("/login/otp/verify")
 def login_otp_verify(body: OtpLoginIn, db: Session = Depends(get_db)):
     email = _email(body.email)
+    _check_lock(email)
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not check_otp(db, email, "login", body.otp):
+        _record_failure(db, email)
         raise HTTPException(status_code=401, detail="Incorrect OTP or unknown email")
     return _token_response(db, user)
 
@@ -181,5 +215,6 @@ def change_password(body: PasswordChange, user: User = Depends(get_current_user)
         raise HTTPException(status_code=422, detail="New password must be at least 8 characters")
     user.password_hash = hash_password(body.new_password)
     user.must_change_password = False
+    audit(db, user, "password_changed", user.email)
     db.commit()
     return {"ok": True}

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
+from ..access import get_opportunity
 from ..deps import get_current_user, get_owned
 from ..models import Application, Opportunity, Resume, User
 from ..schemas import MatchRunIn
@@ -27,7 +28,7 @@ def run_matching(body: MatchRunIn, db: Session = Depends(get_db), user: User = D
         raise HTTPException(status_code=422, detail="Select at least one resume")
     if len(ids) > settings.max_match_batch:
         raise HTTPException(status_code=422, detail=f"Match at most {settings.max_match_batch} resumes at a time")
-    opp = get_owned(db, Opportunity, body.opportunity_id, user.org_id, "Opportunity") if body.opportunity_id else None
+    opp = get_opportunity(db, user, body.opportunity_id) if body.opportunity_id else None
     jd = (body.jd_text or "").strip() or (opp.jd_text if opp else "")
     if not opp and not jd:
         raise HTTPException(status_code=422, detail="Choose an opportunity or paste a job description")
@@ -58,7 +59,7 @@ def run_matching(body: MatchRunIn, db: Session = Depends(get_db), user: User = D
 @router.get("/{opportunity_id}")
 def stored_ranking(opportunity_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The saved ranking for an opportunity (used by Candidate Evaluation)."""
-    opp = get_owned(db, Opportunity, opportunity_id, user.org_id, "Opportunity")
+    opp = get_opportunity(db, user, opportunity_id)
     rows = db.execute(
         select(Application, Resume).join(Resume, Resume.id == Application.resume_id)
         .where(Application.opportunity_id == opp.id, Application.org_id == user.org_id)

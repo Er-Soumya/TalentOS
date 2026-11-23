@@ -6,7 +6,7 @@ def iso(d):
 
 
 def opp_out(o):
-    return {"id": o.id, "code": o.code, "recruiter": o.recruiter, "role": o.role, "experience": o.experience,
+    return {"id": o.id, "code": o.code, "recruiter": o.recruiter, "owner_id": o.owner_id, "role": o.role, "experience": o.experience,
             "ctc": o.ctc, "location": o.location, "mode": o.mode, "positions": o.positions, "status": o.status,
             "must_skills": o.must_skills or [], "nice_skills": o.nice_skills or [], "jd_text": o.jd_text,
             "created_on": iso(o.created_at.date()) if o.created_at else None}

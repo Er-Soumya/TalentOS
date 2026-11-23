@@ -18,7 +18,15 @@ const titles = [
   ['/assignments', 'Interview Assignments', 'Assign rounds to panelists and review their results'],
   ['/team', 'Team', 'Manage HR and panelist logins and follow their progress'],
   ['/my-interviews', 'My Interviews', 'Interviews assigned to you'],
-  ['/super-admin', 'Organizations', 'Manage organizations, admins and members'],
+  ['/panel/dashboard', 'Dashboard', 'Your interview numbers'],
+  ['/panel/fulfilment', 'Fulfilment', 'What happened to the candidates you interviewed'],
+  ['/panel/ats', 'ATS Score', 'Check how a resume performs in applicant-tracking filters'],
+  ['/panel', 'Overview', 'Your interviews at a glance'],
+  ['/super-admin/organizations', 'Organizations', 'Create organizations and manage their admins and members'],
+  ['/super-admin/users', 'Users', 'Every user across all organizations'],
+  ['/super-admin/audit', 'Audit Log', 'Who did what on the platform'],
+  ['/super-admin/system', 'System', 'Health and configuration of the platform'],
+  ['/super-admin', 'Overview', 'How the platform is being used'],
   ['/', 'Overview', 'Your recruitment workspace'],
 ]
 

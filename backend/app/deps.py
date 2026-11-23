@@ -43,6 +43,7 @@ def _require(*roles):
 
 require_staff = _require("admin", "hr")      # the day-to-day recruitment pages
 require_admin = _require("admin")            # team management
+require_hr = _require("hr")                # day-to-day work: resumes, matching, evaluation, offers
 require_panelist = _require("panelist")      # the panelist's own interviews
 require_super = _require("super_admin")      # platform owner
 

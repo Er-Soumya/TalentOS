@@ -9,7 +9,7 @@ from sqlalchemy import text
 from . import models  # noqa: F401  (registers the tables)
 from .config import settings
 from .database import Base, SessionLocal, engine
-from .deps import require_panelist, require_staff, require_super
+from .deps import require_hr, require_panelist, require_staff, require_super
 from .routers import (applications, assignments, ats, auth, dashboard, evaluations, interviews, matching, offers, opportunities, panel,
                       resumes, screening, superadmin, team)
 from .services import llm
@@ -42,9 +42,17 @@ async def lifespan(app):
 app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
-# Who may use what:  Admin + HR = the recruitment pages | Panelist = only their own interviews | Super Admin = platform management
+# Who may use what:
+#   HR only            = resumes, matching, ATS, screening questions, HR-round evaluation
+#   Admin + HR         = opportunities, candidates, calendar, offers, assignments, dashboard (HR sees only their own, Admin sees all;
+#                        the write actions inside offers / assignments / calendar check for HR again)
+#   Panelist           = only their own interviews, summary, fulfilment and ATS check
+#   Super Admin        = platform management
+HR_ONLY = [Depends(require_hr)]
 STAFF = [Depends(require_staff)]
-for module in (opportunities, resumes, matching, applications, ats, screening, interviews, evaluations, offers, assignments, dashboard):
+for module in (resumes, matching, ats, screening, evaluations):
+    app.include_router(module.router, dependencies=HR_ONLY)
+for module in (opportunities, applications, interviews, offers, assignments, dashboard):
     app.include_router(module.router, dependencies=STAFF)
 app.include_router(panel.router, dependencies=[Depends(require_panelist)])
 app.include_router(superadmin.router, dependencies=[Depends(require_super)])

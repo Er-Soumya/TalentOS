@@ -70,11 +70,12 @@ function AssignModal({ preset, onClose, onDone }) {
 }
 
 export default function Assignments() {
-  const { refreshCandidates, refreshInterviews, toast } = useApp()
+  const { refreshCandidates, refreshInterviews, toast, user } = useApp()
+  const readOnly = user.role === 'admin' // the Admin only watches the progress
   const loc = useLocation()
   const [rows, setRows] = useState(null)
   const [status, setStatus] = useState('')
-  const [assign, setAssign] = useState(loc.state?.appId ? { appId: loc.state.appId } : null) // opened from the evaluation page
+  const [assign, setAssign] = useState(!readOnly && loc.state?.appId ? { appId: loc.state.appId } : null) // opened from the evaluation page
   const [result, setResult] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -99,7 +100,7 @@ export default function Assignments() {
         <select className={selCls} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All interviews</option><option value="assigned">Waiting for panelist</option><option value="submitted">Panelist reviewing</option><option value="completed">Completed</option>
         </select>
-        <Button variant="accent" className="h-10" onClick={() => setAssign({})}><Plus size={16} />Assign interview</Button>
+        {!readOnly && <Button variant="accent" className="h-10" onClick={() => setAssign({})}><Plus size={16} />Assign interview</Button>}
       </PageHeader>
 
       <Card className="overflow-hidden">
@@ -122,7 +123,7 @@ export default function Assignments() {
                   </td>
                   <td className="px-3 py-3">
                     {r.status === 'completed' && <Button size="sm" variant="accent" className="mx-auto" onClick={() => openResult(r)}>View result</Button>}
-                    {r.status === 'assigned' && <Button size="sm" variant="danger" className="mx-auto" onClick={() => cancel(r)}>Cancel</Button>}
+                    {r.status === 'assigned' && !readOnly && <Button size="sm" variant="danger" className="mx-auto" onClick={() => cancel(r)}>Cancel</Button>}
                   </td>
                 </tr>
               )
@@ -157,6 +158,8 @@ export default function Assignments() {
           <div className="mt-5 border-t border-line pt-4">
             {result.hr_decision ? (
               <p className="text-sm font-semibold text-brand-700">{DECISION[result.hr_decision]}.</p>
+            ) : readOnly ? (
+              <p className="text-sm text-muted">The HR has not decided yet. You can follow the progress here.</p>
             ) : (
               <>
                 <div className="mb-2 text-sm font-bold">What do you want to do with this candidate?</div>
@@ -167,7 +170,7 @@ export default function Assignments() {
                 </div>
               </>
             )}
-            <Button variant="outline" className="mt-3" onClick={() => { const appId = result.application_id; setResult(null); setAssign({ appId }) }}>Assign the next round to a panelist</Button>
+            {!readOnly && <Button variant="outline" className="mt-3" onClick={() => { const appId = result.application_id; setResult(null); setAssign({ appId }) }}>Assign the next round to a panelist</Button>}
           </div>
         </Modal>
       )}

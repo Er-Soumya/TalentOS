@@ -34,4 +34,4 @@ export const ratingLabel = (s) => (s >= 88 ? 'Excellent' : s >= 63 ? 'Good' : s 
 
 // ---- roles ----
 export const ROLE_LABEL = { super_admin: 'Super Admin', admin: 'Admin', hr: 'HR', panelist: 'Panelist' }
-export const homeFor = (role) => ({ super_admin: '/super-admin', panelist: '/my-interviews' }[role] || '/')
+export const homeFor = (role) => ({ super_admin: '/super-admin', panelist: '/panel' }[role] || '/')

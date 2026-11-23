@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     superadmin_password: str = ""
     superadmin_name: str = "TalentOS Super Admin"
 
+    allow_signup: bool = False      # organizations are onboarded by the Super Admin, so public sign-up is off
+    login_max_failures: int = 5     # lock a login after this many wrong passwords ...
+    login_lock_minutes: int = 15    # ... for this many minutes
+
     upload_dir: str = "uploads"
     max_upload_mb: int = 10
     max_match_batch: int = 25

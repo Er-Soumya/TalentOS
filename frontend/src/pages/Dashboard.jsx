@@ -4,6 +4,7 @@ import { Award, CalendarCheck, CheckCircle2, Eye, FileCheck, FileText, History, 
 import { useApp } from '../context/AppContext'
 import { Badge, Card, Modal, PageHeader, SectionCard, StatCard, cx } from '../components/ui'
 import InterviewList from '../components/InterviewList'
+import TeamProgress from '../components/TeamProgress'
 import { STAGES } from '../data/seed'
 import { statusTone, todayISO } from '../data/utils'
 
@@ -22,7 +23,7 @@ const miniSel = 'h-8 rounded-lg border border-line bg-white px-2.5 text-xs font-
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export default function Dashboard() {
-  const { opportunities, interviews, candidates, stageCounts } = useApp()
+  const { opportunities, interviews, candidates, stageCounts, user } = useApp()
   const nav = useNavigate()
   const [view, setView] = useState('recruiter')
   const [limit, setLimit] = useState(10)
@@ -47,17 +48,18 @@ export default function Dashboard() {
   return (
     <div className="flex h-full min-h-[460px] flex-col gap-4">
       <PageHeader
-        eyebrow={view === 'fulfilment' ? 'Fulfilment overview' : 'Recruiter dashboard'}
-        title={view === 'fulfilment' ? 'Opening fulfilment' : 'Your hiring at a glance'}
-        subtitle={view === 'fulfilment' ? 'Status of all active, hold and closed openings.' : 'A clear, real-time view of candidate progress and upcoming conversations.'}
+        eyebrow={view === 'team' ? 'Organization progress' : view === 'fulfilment' ? 'Fulfilment overview' : user.role === 'admin' ? 'Organization dashboard' : 'Recruiter dashboard'}
+        title={view === 'team' ? 'Team progress' : view === 'fulfilment' ? 'Opening fulfilment' : user.role === 'admin' ? 'Hiring across your organization' : 'Your hiring at a glance'}
+        subtitle={view === 'team' ? 'How every HR and panelist is progressing.' : view === 'fulfilment' ? 'Status of all active, hold and closed openings.' : 'A clear, real-time view of candidate progress and upcoming conversations.'}
       >
         <select className={sel} value={view} onChange={(e) => setView(e.target.value)}>
           <option value="recruiter">Recruiter Dashboard</option>
           <option value="fulfilment">Fulfilment</option>
+          {user.role === 'admin' && <option value="team">Team Progress</option>}
         </select>
       </PageHeader>
 
-      {view === 'recruiter' ? (
+      {view === 'team' ? <TeamProgress /> : view === 'recruiter' ? (
         <>
           <div className="grid grid-cols-6 gap-3">{TOP.map((s) => <StatCard key={s.key} icon={s.icon} label={s.label} value={counts[s.key]} tone={s.tone} />)}</div>
           <div className="grid min-h-0 flex-1 grid-cols-12 gap-4">

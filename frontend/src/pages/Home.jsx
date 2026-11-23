@@ -78,7 +78,7 @@ export default function Home() {
             <p className="mt-1 text-sm text-ink/70">Here is a snapshot of your hiring workspace · {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           </div>
           <div className="flex shrink-0 gap-3">
-            <Button variant="outline" className="h-11 px-5" onClick={() => nav('/resume-matcher')}><FileSearch size={16} />Match resumes</Button>
+            {user.role === 'hr' && <Button variant="outline" className="h-11 px-5" onClick={() => nav('/resume-matcher')}><FileSearch size={16} />Match resumes</Button>}
             <Button variant="accent" className="h-11 px-5 shadow-card" onClick={() => nav('/opportunities/new')}><Plus size={17} />Create new opportunity</Button>
           </div>
         </div>

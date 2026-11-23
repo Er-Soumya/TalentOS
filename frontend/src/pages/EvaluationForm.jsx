@@ -30,7 +30,7 @@ export default function EvaluationForm() {
       .then((r) => setQuestions(r.questions)).catch((e) => { toast(e.message); setQuestions([]) })
   }, [section, opp?.dbId]) // eslint-disable-line
 
-  if (!sec) return <Navigate to="/candidate-evaluation" replace />
+  if (!sec || section !== 'hr') return <Navigate to="/candidate-evaluation" replace />  // technical / managerial rounds are taken by panelists
   if (!dataReady) return <div className="py-16 text-center text-sm text-muted">Loading...</div>
   if (!cand || !opp || !resume) return <Navigate to="/candidate-evaluation" replace />
 

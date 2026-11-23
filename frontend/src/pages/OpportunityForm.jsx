@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, FileText, Sparkles } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { api } from '../api'
 import { Button, Card, ChipInput, Dropzone, Field, cx, inputCls } from '../components/ui'
 import { EXPERIENCE_OPTIONS, MODES } from '../data/seed'
 
@@ -14,9 +15,11 @@ export default function OpportunityForm() {
 function Form() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { opportunities, addOpportunity, updateOpportunity, newOppCode, generateJd, extractJd, toast } = useApp()
+  const { opportunities, addOpportunity, updateOpportunity, newOppCode, generateJd, extractJd, toast, user } = useApp()
+  const [hrs, setHrs] = useState([]) // the Admin can hand an opportunity to an HR
+  useEffect(() => { if (user.role === 'admin') api.get('/api/team').then((t) => setHrs(t.filter((m) => m.role === 'hr' && m.is_active))).catch(() => {}) }, []) // eslint-disable-line
   const existing = opportunities.find((o) => o.id === id)
-  const [f, setF] = useState(existing || { id: '', recruiter: '', role: '', experience: '', skills: [], niceSkills: [], positions: 1, ctc: '', location: '', mode: '', status: 'Active', jd: '' })
+  const [f, setF] = useState(existing || { id: '', recruiter: '', ownerId: null, role: '', experience: '', skills: [], niceSkills: [], positions: 1, ctc: '', location: '', mode: '', status: 'Active', jd: '' })
   const [tab, setTab] = useState('paste')
   const [file, setFile] = useState('')
   const [busy, setBusy] = useState(false)
@@ -35,7 +38,7 @@ function Form() {
   }
   const save = async () => {
     const pos = Number(f.positions)
-    if (!f.recruiter || !f.role.trim() || !f.experience || !f.ctc.trim() || !f.location.trim() || !f.mode) return setErr('Please fill all required fields.')
+    if (!f.role.trim() || !f.experience || !f.ctc.trim() || !f.location.trim() || !f.mode) return setErr('Please fill all required fields.')
     if (!f.skills.length) return setErr('Add at least one must-have skill.')
     if (!Number.isInteger(pos) || pos < 1) return setErr('No. of positions must be 1 or more.')
     const data = { ...f, positions: pos }
@@ -60,9 +63,16 @@ function Form() {
         <Card className="col-span-7 overflow-auto p-5">
           <div className="mb-3 flex items-center gap-2.5"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">01</span><div><div className="text-sm font-bold">Role details</div><div className="text-xs text-muted">Tell us who you are looking to hire</div></div></div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-            <Field label="Recruiter name" required>
-              <input className={inputCls} placeholder="e.g. Sarah Mitchell" value={f.recruiter} onChange={set('recruiter')} />
-            </Field>
+            {user.role === 'hr' ? (
+              <Field label="Recruiter name"><input className={`${inputCls} bg-surface`} value={user.name} readOnly title="Filled in automatically" /></Field>
+            ) : (
+              <Field label="Recruiter (HR)">
+                <select className={inputCls} value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value ? Number(e.target.value) : null })}>
+                  <option value="">{existing ? f.recruiter || 'Myself (Admin)' : 'Myself (Admin)'}</option>
+                  {hrs.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </Field>
+            )}
             <Field label="Required role" required><input className={inputCls} placeholder="e.g. AI / ML Engineer" value={f.role} onChange={set('role')} /></Field>
             <Field label="Years of experience" required>
               <select className={inputCls} value={f.experience} onChange={set('experience')}><option value="">Select experience</option>{EXPERIENCE_OPTIONS.map((r) => <option key={r}>{r}</option>)}</select>

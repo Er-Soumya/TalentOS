@@ -12,7 +12,7 @@ export default function ScreeningQuestions() {
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(null)
   const opp = opportunities.find((o) => o.id === oppId)
-  
+
   const generate = async (again = false) => {
     setBusy(true)
     try {

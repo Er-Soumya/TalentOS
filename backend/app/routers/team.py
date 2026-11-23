@@ -2,15 +2,16 @@
 import re
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import require_admin, require_staff
-from ..models import User
+from ..models import InterviewAssignment, Opportunity, User
 from ..schemas import TeamMemberIn, TeamMemberUpdate
 from ..security import generate_password, hash_password
 from ..serializers import iso
+from ..services.audit import audit
 from ..services.team_stats import member_metrics
 
 router = APIRouter(prefix="/api/team", tags=["team"])
@@ -32,7 +33,7 @@ def _member(db, admin, uid):
 
 
 def _password(value):
-    """(password to store, was it typed by the admin?). Empty = generate one."""
+    """The password to store. Empty = generate one."""
     pw = (value or "").strip()
     if pw and len(pw) < 8:
         raise HTTPException(status_code=422, detail="Password must be at least 8 characters")
@@ -67,6 +68,7 @@ def add_member(body: TeamMemberIn, db: Session = Depends(get_db), user: User = D
     u = User(org_id=user.org_id, name=body.name.strip(), email=email, phone=body.phone.strip(), password_hash=hash_password(pw),
              role=body.role, must_change_password=True)
     db.add(u)
+    audit(db, user, "member_added", email, f"{body.role}: {body.name.strip()}")
     db.commit()
     db.refresh(u)
     return {"member": member_out(u), "temporary_password": pw}
@@ -75,21 +77,28 @@ def add_member(body: TeamMemberIn, db: Session = Depends(get_db), user: User = D
 @router.patch("/{uid}")
 def update_member(uid: int, body: TeamMemberUpdate, db: Session = Depends(get_db), user: User = Depends(require_admin)):
     u = _member(db, user, uid)
+    changes = []
     if body.name is not None:
         if not body.name.strip():
             raise HTTPException(status_code=422, detail="Name is required")
         u.name = body.name.strip()
+        changes.append("name")
     if body.phone is not None:
         u.phone = body.phone.strip()
-    if body.role is not None:
+    if body.role is not None and body.role != u.role:
         u.role = body.role
-    if body.is_active is not None:
+        changes.append(f"role={body.role}")
+    if body.is_active is not None and body.is_active != u.is_active:
         u.is_active = body.is_active
+        changes.append("activated" if body.is_active else "deactivated")
     temp = None
     if body.reset_password or (body.password or "").strip():
         temp = _password(body.password)
         u.password_hash = hash_password(temp)
         u.must_change_password = True
+        changes.append("password reset")
+    if changes:
+        audit(db, user, "member_updated", u.email, ", ".join(changes))
     db.commit()
     db.refresh(u)
     return {"member": member_out(u), "temporary_password": temp}
@@ -97,7 +106,17 @@ def update_member(uid: int, body: TeamMemberUpdate, db: Session = Depends(get_db
 
 @router.delete("/{uid}")
 def delete_member(uid: int, db: Session = Depends(get_db), user: User = Depends(require_admin)):
-    """Remove an HR / Panelist. Their past work stays in the organization; open interviews of a removed panelist can be cancelled and re-assigned."""
-    db.delete(_member(db, user, uid))
+    """Remove an HR / Panelist. Work that is still open has to be handed over first, so nothing is left without an owner."""
+    u = _member(db, user, uid)
+    if u.role == "panelist":
+        n = db.scalar(select(func.count()).select_from(InterviewAssignment).where(InterviewAssignment.panelist_id == u.id, InterviewAssignment.status != "completed")) or 0
+        if n:
+            raise HTTPException(status_code=409, detail=f"{u.name} still has {n} unfinished interview(s). Ask the HR to cancel or re-assign them first, or deactivate this member instead.")
+    else:
+        n = db.scalar(select(func.count()).select_from(Opportunity).where(Opportunity.owner_id == u.id)) or 0
+        if n:
+            raise HTTPException(status_code=409, detail=f"{u.name} owns {n} opportunity(ies). Re-assign them to another HR first (Opportunity Creation → Edit), or deactivate this member instead.")
+    audit(db, user, "member_deleted", u.email, u.role)
+    db.delete(u)
     db.commit()
     return {"ok": True}

@@ -9,12 +9,12 @@ export const useApp = () => useContext(Ctx)
 const STAFF = ['admin', 'hr'] // the roles that use the recruitment pages (and load their data)
 const toUser = (u) => ({ id: u.id, name: u.name, orgName: u.org_name, email: u.email, phone: u.phone || '', role: u.role, mustChangePassword: !!u.must_change_password })
 const toOpp = (o) => ({
-  id: o.code, dbId: o.id, recruiter: o.recruiter, role: o.role, experience: o.experience, skills: o.must_skills || [],
+  id: o.code, dbId: o.id, recruiter: o.recruiter, ownerId: o.owner_id ?? null, role: o.role, experience: o.experience, skills: o.must_skills || [],
   niceSkills: o.nice_skills || [], positions: o.positions, ctc: o.ctc, location: o.location, mode: o.mode, status: o.status,
   jd: o.jd_text || '', createdOn: o.created_on || '',
 })
 const fromOpp = (f) => ({
-  code: f.id, recruiter: f.recruiter, role: f.role, experience: f.experience, ctc: f.ctc, location: f.location, mode: f.mode,
+  code: f.id, owner_id: f.ownerId || null, role: f.role, experience: f.experience, ctc: f.ctc, location: f.location, mode: f.mode,
   positions: Number(f.positions) || 1, status: f.status, must_skills: f.skills || [], nice_skills: f.niceSkills || [], jd_text: f.jd || '',
 })
 const toResume = (r) => ({
@@ -56,8 +56,8 @@ export function AppProvider({ children }) {
   }, [])
   const refreshCandidates = useCallback(() => loadCandidates(oppsRef.current), [loadCandidates])
 
-  const loadAll = useCallback(async () => {
-    const [o, r, i] = await Promise.all([api.get('/api/opportunities'), api.get('/api/resumes'), api.get('/api/interviews')])
+  const loadAll = useCallback(async (role) => {
+    const [o, r, i] = await Promise.all([api.get('/api/opportunities'), role === 'hr' ? api.get('/api/resumes') : Promise.resolve([]), api.get('/api/interviews')]) // the Admin does not use the Resume Database
     const opps = o.map(toOpp)
     setOpportunities(opps); setResumes(r.map(toResume)); setInterviews(i.map(toInterview))
     await loadCandidates(opps)
@@ -69,7 +69,7 @@ export function AppProvider({ children }) {
     setUnauthorizedHandler(() => { setToken(null); setUser(null); clearData() })
     if (!getToken()) { setBooting(false); return }
     api.get('/api/auth/me')
-      .then(async (u) => { setUser(toUser(u)); if (STAFF.includes(u.role)) await loadAll(); else setDataReady(true) })
+      .then(async (u) => { setUser(toUser(u)); if (STAFF.includes(u.role)) await loadAll(u.role); else setDataReady(true) })
       .catch(() => { setToken(null); setUser(null) })
       .finally(() => setBooting(false))
   }, [loadAll])
@@ -77,7 +77,7 @@ export function AppProvider({ children }) {
   // ---------------------------------------------------------------- auth
   const afterLogin = async (res) => {
     setToken(res.access_token); setUser(toUser(res.user))
-    try { if (STAFF.includes(res.user.role)) await loadAll(); else setDataReady(true) } catch (e) { toast(e.message) }
+    try { if (STAFF.includes(res.user.role)) await loadAll(res.user.role); else setDataReady(true) } catch (e) { toast(e.message) }
   }
   const attempt = async (fn) => { try { return { ok: true, ...(await fn()) } } catch (e) { return { ok: false, error: e.message } } }
   const sendSignupOtp = (email) => attempt(async () => ({ otpMode: (await api.post('/api/auth/signup/otp', { email })).otp_mode }))

@@ -30,9 +30,8 @@ export default function ResumeMatcher() {
     try {
       const { created, errors } = await uploadResumes(files, { stage: true })
       addToQueue(created.map((r) => r.id))
-      toast(errors.length ? `${created.length} saved. ${errors[0].file}: ${errors[0].error}` : `${created.length} resume(s) added. They are saved to the Resume Database after matching.`
-    );
-  } catch (e) { toast(e.message) }
+      toast(errors.length ? `${created.length} saved. ${errors[0].file}: ${errors[0].error}` : `${created.length} resume(s) added. They are saved to the Resume Database after matching.`)
+    } catch (e) { toast(e.message) }
   }
   const uploadJd = async (files) => {
     try { setJd(await extractJd(files[0])) } catch (e) { toast(e.message) }
@@ -42,7 +41,7 @@ export default function ResumeMatcher() {
     try {
       const res = await runMatch({ oppCode: oppId, jd, resumeIds: queued.map((r) => r.id) })
       setTab('rank')
-      toast(res.ai_used ? 'Matching complete (Gemini)' : 'Matching complete')
+      toast(res.ai_used ? 'Matching complete (AI)' : 'Matching complete')
     } catch (e) { toast(e.message) } finally { setRunning(false) }
   }
   const tabBtn = (k, icon, label) => <button onClick={() => setTab(k)} className={cx('flex items-center justify-center gap-2 rounded-md py-1.5 text-sm font-semibold', tab === k ? 'bg-white shadow-card' : 'text-muted')}>{icon}{label}</button>

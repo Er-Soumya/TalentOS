@@ -1,4 +1,5 @@
-"""Interview assignments (HR / Admin): assign a round to a panelist, read the panelist's result, then decide what happens next."""
+"""Interview assignments: the HR assigns a round to a panelist, reads the result and decides what happens next.
+The Admin can only watch (read-only). An HR sees only the assignments of their own opportunities."""
 import re
 from datetime import date, datetime, timezone
 from typing import Optional
@@ -7,8 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..access import get_application, opp_condition
 from ..database import get_db
-from ..deps import get_current_user, get_owned
+from ..deps import get_current_user, get_owned, require_hr
 from ..models import Application, Evaluation, Interview, InterviewAssignment, Opportunity, Resume, User
 from ..schemas import AssignmentDecisionIn, AssignmentIn
 from ..serializers import iso
@@ -45,7 +47,7 @@ def list_assignments(status: Optional[str] = None, opportunity_id: Optional[int]
             .join(Application, Application.id == InterviewAssignment.application_id)
             .join(Resume, Resume.id == Application.resume_id)
             .join(Opportunity, Opportunity.id == Application.opportunity_id)
-            .where(InterviewAssignment.org_id == user.org_id).order_by(InterviewAssignment.updated_at.desc()))
+            .where(InterviewAssignment.org_id == user.org_id, opp_condition(user)).order_by(InterviewAssignment.updated_at.desc()))
     if status:
         stmt = stmt.where(InterviewAssignment.status == status)
     if opportunity_id:
@@ -58,15 +60,15 @@ def list_assignments(status: Optional[str] = None, opportunity_id: Optional[int]
 def assignment_detail(aid: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The full result of one interview: questions, the panelist's ratings and comments."""
     a = get_owned(db, InterviewAssignment, aid, user.org_id, "Assignment")
-    app = db.get(Application, a.application_id)
+    app = get_application(db, user, a.application_id)
     out = assignment_item(a, app, db.get(Resume, app.resume_id), db.get(Opportunity, app.opportunity_id), _names(db, user.org_id))
     out.update({"questions": a.questions or [], "ratings": a.ratings or {}, "comments": a.comments, "note": a.note})
     return out
 
 
 @router.post("", status_code=201)
-def assign_interview(body: AssignmentIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    app = get_owned(db, Application, body.application_id, user.org_id, "Candidate")
+def assign_interview(body: AssignmentIn, db: Session = Depends(get_db), user: User = Depends(require_hr)):
+    app = get_application(db, user, body.application_id)
     panelist = db.get(User, body.panelist_id)
     if panelist is None or panelist.org_id != user.org_id or panelist.role != "panelist" or not panelist.is_active:
         raise HTTPException(status_code=422, detail="Choose an active panelist from your team")
@@ -94,21 +96,21 @@ def assign_interview(body: AssignmentIn, db: Session = Depends(get_db), user: Us
     db.add(a)
     if day:  # it also appears in the calendar
         db.add(Interview(org_id=user.org_id, application_id=app.id, candidate_name=r.name, role=opp.role, opportunity_code=opp.code, date=day,
-                         time=body.time, round=ROUND_LABEL[body.round], meeting_link=body.meeting_link.strip(), participants=[panelist.name]))
+                         time=body.time, round=ROUND_LABEL[body.round], meeting_link=body.meeting_link.strip(), participants=[panelist.name], created_by_id=user.id))
     db.commit()
     db.refresh(a)
     return assignment_item(a, app, r, opp, _names(db, user.org_id))
 
 
 @router.post("/{aid}/decision")
-def decide(aid: int, body: AssignmentDecisionIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def decide(aid: int, body: AssignmentDecisionIn, db: Session = Depends(get_db), user: User = Depends(require_hr)):
     """After reading the panelist's result: advance (go ahead), select (move to the offer section) or reject."""
     a = get_owned(db, InterviewAssignment, aid, user.org_id, "Assignment")
     if a.status != "completed":
         raise HTTPException(status_code=409, detail="The panelist has not finished this interview yet")
     if a.hr_decision:
         raise HTTPException(status_code=409, detail="A decision was already recorded for this interview")
-    app = db.get(Application, a.application_id)
+    app = get_application(db, user, a.application_id)
     try:
         app.stage = hr_decision(app.stage, body.action)
     except ValueError as e:
@@ -119,9 +121,10 @@ def decide(aid: int, body: AssignmentDecisionIn, db: Session = Depends(get_db), 
 
 
 @router.delete("/{aid}")
-def cancel_assignment(aid: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def cancel_assignment(aid: int, db: Session = Depends(get_db), user: User = Depends(require_hr)):
     """Cancel an interview that the panelist has not started submitting yet."""
     a = get_owned(db, InterviewAssignment, aid, user.org_id, "Assignment")
+    get_application(db, user, a.application_id)  # an HR can only cancel interviews of their own opportunities
     if a.status != "assigned":
         raise HTTPException(status_code=409, detail="Only interviews that are still waiting for the panelist can be cancelled")
     db.delete(a)

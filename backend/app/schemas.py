@@ -43,7 +43,8 @@ class PasswordChange(BaseModel):
 
 class OpportunityIn(BaseModel):
     code: Optional[str] = None
-    recruiter: str = ""
+    recruiter: str = ""          # ignored: the recruiter is the HR who owns the opportunity
+    owner_id: Optional[int] = None  # Admin only: which HR owns it
     role: str
     experience: str = ""
     ctc: str = ""

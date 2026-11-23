@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import AuthShell from '../components/AuthShell'
 import { Button, Field, cx, inputCls } from '../components/ui'
@@ -56,13 +56,13 @@ export default function Login() {
         ) : otpSent ? (
           <Field label="Enter OTP" required>
             <input className={`${inputCls} tracking-[0.5em]`} maxLength={4} placeholder="••••" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} />
-            <p className="mt-1.5 text-xs text-muted">{otpMode === 'fixed' ? <></> : 'We emailed you a 4-digit code.'}</p>
+            <p className="mt-1.5 text-xs text-muted">{otpMode === 'fixed' ? <> </> : 'We emailed you a 4-digit code.'}</p>
           </Field>
         ) : null}
         {err && <p className="text-xs font-medium text-rose-600">{err}</p>}
         <Button type="submit" variant="accent" className="w-full" disabled={busy}>{busy ? 'Please wait...' : mode === 'otp' && !otpSent ? 'Send OTP' : 'Sign in'}</Button>
       </form>
-      <p className="mt-4 text-center text-sm text-muted">New to TalentOS? <Link to="/signup" className="font-semibold text-brand-700 hover:underline">Create organization account</Link></p>
+      <p className="mt-4 text-center text-xs text-muted"></p>
     </AuthShell>
   )
 }
